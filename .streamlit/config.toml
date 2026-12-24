@@ -1,0 +1,17 @@
+[theme]
+base = "dark"
+primaryColor = "#3567D4"
+backgroundColor = "#0B1020"
+secondaryBackgroundColor = "#131A2B"
+textColor = "#E6EAF2"
+linkColor = "#A78BFA"
+borderColor = "#26334D"
+codeBackgroundColor = "#101827"
+codeTextColor = "#E6EAF2"
+blueColor = "#58A6FF"
+violetColor = "#A78BFA"
+chartCategoricalColors = ["#58A6FF", "#A78BFA", "#4F9DDE", "#C084FC", "#7C9EFF"]
+font = "sans-serif"
+baseRadius = "8px"
+paddingTop = "1.5rem"
+paddingBottom = "2rem"

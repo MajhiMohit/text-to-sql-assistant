@@ -731,9 +731,7 @@ if submitted:
         else:
             st.session_state["session_questions_used"] = session_usage
             try:
-                with st.spinner(
-                    "Checking the question and querying the local database..."
-                ):
+                with st.spinner("Generating a safe query and exploring your data..."):
                     entry = run_and_log_question(question)
             except (sqlite3.Error, OSError):
                 st.error(

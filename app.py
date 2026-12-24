@@ -469,65 +469,83 @@ except (sqlite3.Error, OSError, TimeoutError, ValueError):
     )
     st.stop()
 
-st.caption(
-    f"Delivered-order as-of date: **{as_of_date}**. "
-    "This is historical Olist data, not live sales activity."
+st.html(
+    f"""
+    <section class="metric-grid" aria-label="Delivered order statistics">
+      <article class="metric-card">
+        <p class="metric-label">Delivered orders</p>
+        <p class="metric-value">{delivered_orders_count:,}</p>
+      </article>
+      <article class="metric-card">
+        <p class="metric-label">Delivered revenue</p>
+        <p class="metric-value">R$ {delivered_revenue_total:,.2f}</p>
+      </article>
+      <article class="metric-card">
+        <p class="metric-label">Latest delivered date</p>
+        <p class="metric-value">{as_of_date}</p>
+      </article>
+    </section>
+    """
 )
-st.markdown(
-    "Ask a question about orders, products, sellers, payments, or reviews. "
-    "Generated SQL is validated and runs through the local read-only database."
-)
+st.caption("Historical Olist data · Purchase date of the latest delivered order")
 
 with st.sidebar:
-    st.header("Session history", icon=":material/history:")
+    with st.container(key="sidebar_brand"):
+        st.markdown("### :material/query_stats: Olist analytics")
+        st.caption("Ask, explore, understand.")
+    st.space("small")
+    st.subheader("Session history", icon=":material/history:")
     history: list[QueryHistoryEntry] = st.session_state["query_history"]
     if not history:
-        st.caption("Questions you ask in this browser session will appear here.")
-    for previous in reversed(history):
-        label = previous.question
-        if len(label) > 54:
-            label = label[:51] + "..."
-        if st.button(
-            label,
-            key=f"history-{previous.log_id}",
-            width="stretch",
-            wrap=True,
-        ):
-            st.session_state["selected_query_id"] = previous.log_id
-            st.rerun()
-    st.caption("Questions and feedback are stored locally in data/log.db.")
+        st.caption("Your questions in this browser session will appear here.")
+    with st.container(key="sidebar_history"):
+        for previous in reversed(history):
+            label = previous.question
+            if len(label) > 54:
+                label = label[:51] + "..."
+            if st.button(
+                label,
+                key=f"history-{previous.log_id}",
+                width="stretch",
+                wrap=True,
+            ):
+                st.session_state["selected_query_id"] = previous.log_id
+                st.rerun()
+    st.caption("History and feedback are saved locally.")
     st.caption(
-        f"Question limit: {st.session_state['session_questions_used']}/"
-        f"{SESSION_QUESTION_LIMIT} this session; {DAILY_APP_QUESTION_LIMIT} "
-        "shared per UTC day. Failed attempts count."
+        f"Usage · {st.session_state['session_questions_used']}/"
+        f"{SESSION_QUESTION_LIMIT} this session · {DAILY_APP_QUESTION_LIMIT} "
+        "per UTC day"
     )
 
-st.subheader("Ask a question")
-st.caption("Choose an example or type your own question.")
-with st.grid(2, gap="small"):
-    for index, sample in enumerate(SAMPLE_QUESTIONS):
-        st.button(
-            sample,
-            key=f"sample-{index}",
-            icon=":material/lightbulb:",
-            width="stretch",
-            wrap=True,
-            on_click=select_sample,
-            args=(sample,),
+st.subheader("Ask your data")
+with st.container(key="question_card", border=True):
+    st.caption("Try a suggestion or write a question in your own words.")
+    with st.container(key="sample_questions", horizontal=True):
+        for index, sample in enumerate(SAMPLE_QUESTIONS):
+            st.button(
+                sample,
+                key=f"sample-{index}",
+                width="content",
+                size="small",
+                on_click=select_sample,
+                args=(sample,),
+            )
+
+    with st.form("question-form", border=False):
+        st.text_area(
+            "Question",
+            placeholder="For example: Top 5 categories by revenue last month",
+            key="question_input",
+            height=104,
         )
-
-with st.form("question-form", border=False):
-    st.text_area(
-        "Question",
-        placeholder="For example: Top 5 categories by revenue last month",
-        key="question_input",
-        height=96,
-    )
-    submitted = st.form_submit_button(
-        "Run analysis",
-        type="primary",
-        icon=":material/arrow_forward:",
-    )
+        submitted = st.form_submit_button(
+            "Run analysis",
+            type="primary",
+            icon=":material/arrow_forward:",
+            key="run_analysis",
+            width="stretch",
+        )
 
 if submitted:
     question = st.session_state["question_input"].strip()
@@ -580,7 +598,12 @@ selected_entry = next(
     history[-1] if history else None,
 )
 if selected_entry is not None:
-    st.header("Answer", icon=":material/insights:")
-    render_history_entry(selected_entry)
+    st.subheader("Your analysis")
+    _render_history_entry(selected_entry)
 else:
-    st.info("Start with a sample question above, or type your own.")
+    with st.container(key="empty_state", border=True):
+        st.markdown("### :material/auto_awesome: Your next insight starts here")
+        st.caption(
+            "Ask about sales, products, delivery, or reviews. Your results will "
+            "include the checked SQL, a chart, and a downloadable table."
+        )

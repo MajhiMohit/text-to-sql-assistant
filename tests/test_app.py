@@ -271,15 +271,35 @@ def test_empty_result_insight_has_two_sentences_and_chart_is_omitted() -> None:
 def test_insight_summarizes_only_returned_rows() -> None:
     insight = build_insight(
         ("category_english", "revenue"),
-        (("health_beauty", 103524.22), ("watches_gifts", 95164.79)),
+        (
+            ("health_beauty", 103524.22),
+            ("watches_gifts", 95164.79),
+            ("bed_bath_table", 89000.0),
+            ("sports_leisure", 82000.0),
+            ("computers_accessories", 75000.0),
+        ),
         "revenue",
     )
 
     assert insight == (
-        "Among 2 returned rows, the highest revenue is 103,524.22 "
-        "for category_english=health_beauty. "
+        "Health beauty had the highest revenue, R$ 103,524.22, "
+        "among the 5 results. "
         "This summary uses only the returned rows."
     )
+
+
+def test_insight_formats_non_money_metrics_without_currency() -> None:
+    insight = build_insight(
+        ("customer_state", "delivered_orders"),
+        (("SP", 1234), ("RJ", 980)),
+        "delivered_orders",
+    )
+
+    assert insight == (
+        "SP had the highest delivered order count, 1,234, among the 2 results. "
+        "This summary uses only the returned rows."
+    )
+    assert "R$" not in insight
 
 
 def test_chart_selection_uses_metric_for_single_numeric_row() -> None:
@@ -380,6 +400,11 @@ def test_streamlit_renders_fake_answer_table_chart_and_sql() -> None:
     app_test.run(timeout=20)
 
     assert not app_test.exception
+    assert any(
+        "Health beauty had the highest revenue, R$ 103,524.22, among the 2 results."
+        in element.value
+        for element in app_test.text
+    )
     assert len(app_test.dataframe) == 1
     assert len(app_test.get("plotly_chart")) == 1
     chart_spec = json.loads(app_test.get("plotly_chart")[0].proto.spec)

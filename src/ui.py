@@ -11,7 +11,7 @@ import traceback
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from numbers import Number
+from numbers import Integral, Number
 from pathlib import Path
 from typing import Protocol
 
@@ -90,6 +90,22 @@ class SessionQuestionLimitError(RuntimeError):
 
 _TEMPORAL_COLUMN_PARTS = ("date", "day", "month", "year", "week", "period", "time")
 _ISO_DATE_PATTERN = re.compile(r"\d{4}(?:-\d{2}){0,2}(?:[ T].*)?")
+_INSIGHT_LABELS = {
+    "average_score": "average review score",
+    "avg_review_score": "average review score",
+    "category": "category",
+    "category_english": "category",
+    "customer_state": "customer state",
+    "delivered_orders": "delivered order count",
+    "order_count": "order count",
+    "order_date": "purchase date",
+    "order_status": "order status",
+    "payment_value": "payment value",
+    "product_category_name": "category",
+    "revenue": "revenue",
+    "review_score": "review score",
+    "seller_state": "seller state",
+}
 
 
 class _ResponseCapture:
@@ -417,6 +433,73 @@ def choose_chart(
     return ChartPlan(kind, x_column, y_column)
 
 
+def is_money_column(column: str) -> bool:
+    name = column.casefold()
+    return any(token in name for token in ("revenue", "price", "freight", "payment_value"))
+
+
+def _insight_column_label(column: str) -> str:
+    normalized = column.casefold()
+    return _INSIGHT_LABELS.get(normalized, normalized.replace("_", " "))
+
+
+def _insight_value_label(value: object) -> str:
+    if not isinstance(value, str):
+        return str(value)
+    readable = value.strip().replace("_", " ")
+    if len(readable) <= 3 and readable.isupper():
+        return readable
+    return readable[:1].upper() + readable[1:].lower()
+
+
+def _insight_number(value: int | float, column: str) -> str:
+    if is_money_column(column):
+        return f"R$ {value:,.2f}"
+    if isinstance(value, Integral):
+        return f"{int(value):,}"
+    if float(value).is_integer():
+        return f"{value:,.0f}"
+    return f"{value:,.2f}"
+
+
+def _insight_subject(
+    columns: tuple[str, ...],
+    row: tuple[object, ...],
+    value_index: int,
+) -> str | None:
+    dimensions = [
+        (column, value)
+        for index, (column, value) in enumerate(zip(columns, row))
+        if index != value_index and value is not None
+    ]
+    if not dimensions:
+        return None
+
+    category_index = next(
+        (
+            index
+            for index, (column, _) in enumerate(dimensions)
+            if column.casefold() in {"category", "category_english", "product_category_name"}
+        ),
+        0,
+    )
+    primary_column, primary_value = dimensions.pop(category_index)
+    subject = _insight_value_label(primary_value)
+    qualifiers = [
+        f"{_insight_column_label(column)} {_insight_value_label(value)}"
+        for column, value in dimensions
+    ]
+    if qualifiers:
+        subject += f" ({', '.join(qualifiers)})"
+    elif primary_column.casefold() not in {
+        "category",
+        "category_english",
+        "product_category_name",
+    } and len(columns) > 2:
+        subject = f"{_insight_column_label(primary_column)} {subject}"
+    return subject
+
+
 def build_insight(
     columns: tuple[str, ...],
     rows: tuple[tuple[object, ...], ...],
@@ -444,34 +527,52 @@ def build_insight(
     )
     if value_column is None:
         first_row = ", ".join(
-            f"{column}={value}" for column, value in zip(columns, rows[0])
+            f"{_insight_column_label(column)} {_insight_value_label(value)}"
+            for column, value in zip(columns, rows[0])
         )
         return (
-            f"The query returned {len(rows)} rows. "
-            f"The first row contains {first_row}."
+            f"The query returned {len(rows)} results, and the first was "
+            f"{first_row}. This summary uses only the returned rows."
         )
 
     value_index = columns.index(value_column)
-    top_row = max(
-        (
-            row
-            for row in rows
-            if isinstance(row[value_index], Number)
-            and not isinstance(row[value_index], bool)
-        ),
-        key=lambda row: row[value_index],
-    )
-    labels = [
-        f"{column}={value}"
-        for index, (column, value) in enumerate(zip(columns, top_row))
-        if index != value_index and value is not None
+    numeric_rows: list[tuple[object, ...]] = []
+    numeric_values: list[int | float] = []
+    for row in rows:
+        value = row[value_index]
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            numeric_rows.append(row)
+            numeric_values.append(value)
+    highest_value = max(numeric_values)
+    leading_rows = [
+        row
+        for row, value in zip(numeric_rows, numeric_values)
+        if value == highest_value
     ]
-    label = f" for {', '.join(labels)}" if labels else ""
-    value = top_row[value_index]
-    formatted_value = f"{value:,.2f}".rstrip("0").rstrip(".") if isinstance(
-        value, float
-    ) else f"{value:,}"
+    formatted_value = _insight_number(highest_value, value_column)
+    result_count = f"the {len(rows)} result" + ("s" if len(rows) != 1 else "")
+    metric = _insight_column_label(value_column)
+    subjects = list(
+        dict.fromkeys(
+            subject
+            for row in leading_rows
+            if (subject := _insight_subject(columns, row, value_index)) is not None
+        )
+    )
+    if len(subjects) > 1:
+        first_sentence = (
+            f"{', '.join(subjects[:-1])} and {subjects[-1]} tied for the highest "
+            f"{metric}, {formatted_value}, among {result_count}."
+        )
+    elif subjects:
+        first_sentence = (
+            f"{subjects[0]} had the highest {metric}, {formatted_value}, "
+            f"among {result_count}."
+        )
+    else:
+        first_sentence = (
+            f"The highest {metric} was {formatted_value} among {result_count}."
+        )
     return (
-        f"Among {len(rows)} returned rows, the highest {value_column} is "
-        f"{formatted_value}{label}. This summary uses only the returned rows."
+        f"{first_sentence} This summary uses only the returned rows."
     )

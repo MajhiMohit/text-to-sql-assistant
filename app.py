@@ -22,6 +22,7 @@ from src.ui import (
     SessionQuestionLimitError,
     build_insight,
     choose_chart,
+    is_money_column,
     log_exception_details,
     reserve_question_slot,
     run_and_log_question,
@@ -350,11 +351,6 @@ def _column_label(column: str) -> str:
     return labels.get(column.casefold(), column.replace("_", " ").strip().title())
 
 
-def _is_money_column(column: str) -> bool:
-    name = column.casefold()
-    return any(token in name for token in ("revenue", "price", "freight", "payment_value"))
-
-
 def _formatted_number(value: object, *, money: bool = False) -> str:
     if not isinstance(value, Real) or isinstance(value, bool):
         return str(value)
@@ -371,7 +367,7 @@ def _format_frame(frame: pd.DataFrame):
     formats: dict[str, Any] = {}
     for column in frame.columns:
         if pd.api.types.is_numeric_dtype(frame[column]):
-            money = _is_money_column(str(column))
+            money = is_money_column(str(column))
             formats[column] = lambda value, money=money: _formatted_number(
                 value, money=money
             )
@@ -386,7 +382,7 @@ def _build_plot(result: QueryResult, entry: QueryHistoryEntry) -> go.Figure | No
         return None
 
     y_label = _column_label(plan.y_column)
-    is_money = _is_money_column(plan.y_column)
+    is_money = is_money_column(plan.y_column)
     if plan.kind == "metric":
         value = result.rows[0][result.columns.index(plan.y_column)]
         if not isinstance(value, (int, float)):

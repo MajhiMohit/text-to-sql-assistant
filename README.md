@@ -2,6 +2,10 @@
 
 Ask questions in plain English about the historical Olist e-commerce dataset. The app uses Gemini to generate SQL and a Streamlit interface to show results.
 
+[Open the live demo](https://text-to-sql-777.streamlit.app/)
+
+![Screenshot of the Olist Text-to-SQL Analytics Assistant showing a revenue chart and insight](docs/screenshot.png)
+
 ## Features
 
 - Explore orders, products, sellers, payments, and reviews.

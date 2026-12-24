@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
-from pathlib import Path
+from numbers import Integral, Real
+from typing import Any
 
 import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from src.db import QueryResult, execute_query
@@ -33,13 +36,284 @@ SAMPLE_QUESTIONS = (
     "What was the average review score by purchase month?",
 )
 
+COLORS = {
+    "background": "#0B0F17",
+    "card": "#141A26",
+    "border": "#232B3D",
+    "text": "#E8EDF5",
+    "muted": "#98A5B8",
+    "teal": "#2DD4BF",
+    "purple": "#A78BFA",
+}
+
+UI_CSS = """
+<style>
+:root {
+  --app-bg: #0B0F17;
+  --app-card: #141A26;
+  --app-border: #232B3D;
+  --app-text: #E8EDF5;
+  --app-muted: #98A5B8;
+  --app-teal: #2DD4BF;
+  --app-purple: #A78BFA;
+}
+
+.stApp, .stApp button, .stApp input, .stApp textarea {
+  font-family: Inter, Poppins, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.stApp {
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(167, 139, 250, 0.10), transparent 34rem),
+    radial-gradient(ellipse at 6% 12%, rgba(45, 212, 191, 0.08), transparent 30rem),
+    var(--app-bg);
+  color: var(--app-text);
+}
+
+header[data-testid="stHeader"] { background: transparent; }
+#MainMenu, div[data-testid="stAppDeployButton"] { display: none; }
+
+.st-key-hero { margin: 0.5rem 0 2rem; }
+.hero-title {
+  margin: 0;
+  color: var(--app-text);
+  font-size: clamp(2.35rem, 5vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+.hero-gradient {
+  background: linear-gradient(100deg, var(--app-teal) 8%, #77dbc9 40%, var(--app-purple) 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-subtitle {
+  max-width: 720px;
+  margin: 0.9rem 0 1.15rem;
+  color: #A8B3C5;
+  font-size: 1.04rem;
+  line-height: 1.7;
+}
+.hero-pills { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.72rem;
+  border: 1px solid rgba(45, 212, 191, 0.24);
+  border-radius: 999px;
+  background: rgba(20, 26, 38, 0.75);
+  color: #C8D2E1;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.hero-pill-accent { color: #79E5D4; }
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin: 0.5rem 0 0;
+}
+.metric-card {
+  min-width: 0;
+  min-height: 124px;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--app-border);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(20, 26, 38, 0.98), rgba(17, 23, 35, 0.94));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.metric-card:hover {
+  border-color: rgba(45, 212, 191, 0.48);
+  transform: translateY(-2px);
+}
+.metric-label {
+  margin: 0 0 0.75rem;
+  color: var(--app-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.metric-value {
+  margin: 0;
+  color: var(--app-text);
+  font-size: clamp(1rem, 2vw, 1.65rem);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.section-heading {
+  margin: 1.9rem 0 0.75rem;
+  color: var(--app-text);
+  font-size: 1.22rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.st-key-question_card {
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--app-border);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(20, 26, 38, 0.98), rgba(16, 22, 34, 0.96));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
+}
+.st-key-question_card textarea {
+  min-height: 104px;
+  border: 1px solid #303A4F;
+  border-radius: 14px;
+  background: #0E1420;
+  color: var(--app-text);
+  font-size: 1rem;
+  line-height: 1.55;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.st-key-question_card textarea:focus {
+  border-color: var(--app-teal);
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.14);
+}
+.st-key-question_card label {
+  color: #C8D2E1;
+  font-weight: 600;
+}
+.st-key-sample-0 button, .st-key-sample-1 button, .st-key-sample-2 button,
+.st-key-sample-3 button, .st-key-sample-4 button {
+  min-height: 2rem;
+  padding: 0.28rem 0.72rem;
+  border: 1px solid #303A4F;
+  border-radius: 999px;
+  background: #101725;
+  color: #C5D0E0;
+  font-size: 0.78rem;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease,
+    transform 160ms ease;
+}
+.st-key-sample-0 button:hover, .st-key-sample-1 button:hover,
+.st-key-sample-2 button:hover, .st-key-sample-3 button:hover,
+.st-key-sample-4 button:hover {
+  border-color: var(--app-teal);
+  background: rgba(45, 212, 191, 0.10);
+  color: #8AE9DA;
+  transform: translateY(-1px);
+}
+.st-key-run_analysis button {
+  min-height: 3rem;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #18B9A7 0%, #4FC8C1 48%, #9274EF 100%);
+  box-shadow: 0 8px 26px rgba(45, 212, 191, 0.18);
+  color: #07131A;
+  font-weight: 750;
+  transition: filter 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.st-key-run_analysis button:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 11px 30px rgba(167, 139, 250, 0.22);
+  transform: translateY(-1px);
+}
+.st-key-run_analysis button:focus-visible,
+.st-key-sample-0 button:focus-visible, .st-key-sample-1 button:focus-visible,
+.st-key-sample-2 button:focus-visible, .st-key-sample-3 button:focus-visible,
+.st-key-sample-4 button:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 3px;
+}
+
+.st-key-answer_card {
+  padding: clamp(1rem, 2.6vw, 1.65rem);
+  border: 1px solid var(--app-border);
+  border-radius: 22px;
+  background: linear-gradient(150deg, rgba(20, 26, 38, 0.98), rgba(16, 22, 34, 0.98));
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.22);
+}
+.st-key-answer_insight {
+  margin: 0.4rem 0 1rem;
+  padding: 0.25rem 0.9rem;
+  border-left: 3px solid var(--app-teal);
+  border-radius: 0 12px 12px 0;
+  background: linear-gradient(90deg, rgba(45, 212, 191, 0.09), rgba(167, 139, 250, 0.04));
+}
+.st-key-answer_card [role="tablist"] {
+  border-bottom: 1px solid var(--app-border);
+}
+.st-key-answer_card [role="tab"][aria-selected="true"] {
+  color: var(--app-teal);
+}
+.st-key-answer_card button {
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 10px;
+  background: rgba(45, 212, 191, 0.08);
+  color: #83E8D9;
+}
+
+.st-key-sidebar_brand {
+  padding: 0.9rem 0.85rem;
+  border: 1px solid var(--app-border);
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(45, 212, 191, 0.08), rgba(167, 139, 250, 0.08));
+}
+.st-key-sidebar_history button {
+  justify-content: flex-start;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgba(20, 26, 38, 0.56);
+  color: #C5D0E0;
+  text-align: left;
+}
+.st-key-sidebar_history button:hover {
+  border-color: var(--app-border);
+  background: #171F2E;
+}
+
+@media (max-width: 640px) {
+  .st-key-hero { margin-bottom: 1.25rem; }
+  .hero-title { font-size: clamp(2rem, 11vw, 2.8rem); }
+  .hero-subtitle { font-size: 0.94rem; }
+  .metric-grid {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .metric-card {
+    min-height: 0;
+    padding: 0.9rem 1rem;
+  }
+  .metric-label {
+    margin-bottom: 0.35rem;
+  }
+  .metric-value {
+    font-size: 1.35rem;
+  }
+  .st-key-question_card, .st-key-answer_card { border-radius: 16px; }
+}
+</style>
+"""
+
 
 @st.cache_data(ttl="1h")
-def get_delivered_as_of_date() -> str:
-    result = execute_query(AS_OF_DATE_SQL)
-    if not result.rows or result.rows[0][0] is None:
-        raise ValueError("No delivered-order as-of date is available.")
-    return str(result.rows[0][0])
+def get_dashboard_stats() -> tuple[int, float, str]:
+    delivered_orders = execute_query(
+        "SELECT COUNT(*) AS delivered_orders FROM orders "
+        "WHERE order_status = 'delivered'"
+    )
+    delivered_revenue = execute_query(
+        "SELECT SUM(price) AS delivered_revenue FROM sales "
+        "WHERE order_status = 'delivered'"
+    )
+    latest_date = execute_query(AS_OF_DATE_SQL)
+    if (
+        not delivered_orders.rows
+        or not delivered_revenue.rows
+        or not latest_date.rows
+        or latest_date.rows[0][0] is None
+    ):
+        raise ValueError("Delivered-order metrics are not available.")
+    return (
+        int(delivered_orders.rows[0][0]),
+        float(delivered_revenue.rows[0][0]),
+        str(latest_date.rows[0][0]),
+    )
 
 
 def select_sample(question: str) -> None:
@@ -162,13 +436,31 @@ st.set_page_config(
     layout="wide",
 )
 
+st.html(UI_CSS)
 st.session_state.setdefault("query_history", [])
 st.session_state.setdefault("selected_query_id", None)
 st.session_state.setdefault("session_questions_used", 0)
 
-st.title("Olist analytics assistant", icon=":material/query_stats:")
+with st.container(key="hero"):
+    st.html(
+        """
+        <section>
+          <div class="hero-title">Olist <span class="hero-gradient">Analytics Assistant</span></div>
+          <p class="hero-subtitle">
+            Explore Brazil's e-commerce marketplace with natural-language questions.
+            Ask, inspect the SQL, and turn trusted results into useful insights.
+          </p>
+          <div class="hero-pills">
+            <span class="hero-pill hero-pill-accent">● Historical dataset</span>
+            <span class="hero-pill">✓ Read-only SQL</span>
+            <span class="hero-pill">✓ Validated queries</span>
+          </div>
+        </section>
+        """
+    )
+
 try:
-    as_of_date = get_delivered_as_of_date()
+    delivered_orders_count, delivered_revenue_total, as_of_date = get_dashboard_stats()
 except (sqlite3.Error, OSError, TimeoutError, ValueError):
     st.error(
         "The Olist database could not be opened or restored. Make sure "

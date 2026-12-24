@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -306,7 +307,7 @@ def test_streamlit_page_shows_date_and_sample_questions() -> None:
             if (button.key or "").startswith("sample-")
         ]
     ) == 5
-    assert any("2018-08-29" in caption.value for caption in app_test.caption)
+    assert any("2018-08-29" in element.value for element in app_test.html)
     assert any("0/10 this session" in caption.value for caption in app_test.caption)
 
     sample_button = app_test.button(key="sample-0")
@@ -350,6 +351,30 @@ def test_streamlit_renders_fake_answer_table_chart_and_sql() -> None:
 
     assert not app_test.exception
     assert len(app_test.dataframe) == 1
-    assert len(app_test.echarts_chart) == 1
+    assert len(app_test.get("plotly_chart")) == 1
+    chart_spec = json.loads(app_test.get("plotly_chart")[0].proto.spec)
+    assert chart_spec["data"][0]["marker"]["color"] == "#2DD4BF"
+    assert chart_spec["layout"]["paper_bgcolor"] == "rgba(0,0,0,0)"
+    assert chart_spec["layout"]["xaxis"]["title"]["text"] == "Revenue (R$)"
+    assert chart_spec["layout"]["yaxis"]["title"]["text"] == "Category"
+    assert [tab.label for tab in app_test.tabs] == [
+        ":material/insights: Chart",
+        ":material/table_chart: Table",
+        ":material/code: SQL",
+    ]
     assert len(app_test.download_button) == 1
-    assert len(app_test.expander) == 1
+    assert len(app_test.code) == 1
+
+
+def test_streamlit_page_shows_database_derived_stat_cards() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    app_test = AppTest.from_file(str(project_root / "app.py")).run(timeout=20)
+
+    assert not app_test.exception
+    html_content = "\n".join(element.value for element in app_test.html)
+    assert "Delivered orders" in html_content
+    assert "96,478" in html_content
+    assert "Delivered revenue" in html_content
+    assert "R$ 13,221,498.11" in html_content
+    assert "Latest delivered date" in html_content
+    assert "2018-08-29" in html_content

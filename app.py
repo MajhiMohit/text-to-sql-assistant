@@ -326,53 +326,167 @@ def persist_feedback(log_id: int, key: str) -> None:
     save_feedback(log_id, value)
 
 
-def render_chart(result: QueryResult, entry: QueryHistoryEntry) -> None:
-    if entry.result is None or not result.rows:
-        return
-    plan = choose_chart(
-        entry.result.response,
-        result.columns,
-        result.rows,
-    )
-    if plan is None:
-        return
+def _column_label(column: str) -> str:
+    labels = {
+        "category_english": "Category",
+        "customer_state": "Customer state",
+        "seller_state": "Seller state",
+        "order_date": "Purchase date",
+        "order_status": "Order status",
+        "review_score": "Review score",
+        "month": "Month",
+        "period": "Period",
+        "revenue": "Revenue (R$)",
+        "price": "Item price (R$)",
+        "freight_value": "Freight value (R$)",
+        "payment_value": "Payment value (R$)",
+        "delivered_orders": "Delivered orders",
+        "order_count": "Orders",
+        "orders": "Orders",
+        "average_score": "Average review score",
+        "avg_review_score": "Average review score",
+    }
+    return labels.get(column.casefold(), column.replace("_", " ").strip().title())
 
+
+def _is_money_column(column: str) -> bool:
+    name = column.casefold()
+    return any(token in name for token in ("revenue", "price", "freight", "payment_value"))
+
+
+def _formatted_number(value: object, *, money: bool = False) -> str:
+    if not isinstance(value, Real) or isinstance(value, bool):
+        return str(value)
+    if money:
+        return f"R$ {value:,.2f}"
+    if isinstance(value, Integral):
+        return f"{int(value):,}"
+    if float(value).is_integer():
+        return f"{value:,.0f}"
+    return f"{value:,.2f}"
+
+
+def _format_frame(frame: pd.DataFrame):
+    formats: dict[str, Any] = {}
+    for column in frame.columns:
+        if pd.api.types.is_numeric_dtype(frame[column]):
+            money = _is_money_column(str(column))
+            formats[column] = lambda value, money=money: _formatted_number(
+                value, money=money
+            )
+    return frame.style.format(formats)
+
+
+def _build_plot(result: QueryResult, entry: QueryHistoryEntry) -> go.Figure | None:
+    if entry.result is None or not result.rows:
+        return None
+    plan = choose_chart(entry.result.response, result.columns, result.rows)
+    if plan is None:
+        return None
+
+    y_label = _column_label(plan.y_column)
+    is_money = _is_money_column(plan.y_column)
     if plan.kind == "metric":
         value = result.rows[0][result.columns.index(plan.y_column)]
-        label = plan.y_column.replace("_", " ").capitalize()
-        st.metric(label, value, format="localized", border=True)
-        return
+        if not isinstance(value, (int, float)):
+            return None
+        number: dict[str, Any] = {"valueformat": ",.2f" if is_money else ",.0f"}
+        if is_money:
+            number["prefix"] = "R$ "
+        figure = go.Figure(
+            go.Indicator(
+                mode="number",
+                value=float(value),
+                number={**number, "font": {"size": 46, "color": COLORS["teal"]}},
+                title={"text": y_label, "font": {"size": 15, "color": COLORS["muted"]}},
+            )
+        )
+        figure.update_layout(height=190)
+    else:
+        frame = pd.DataFrame(result.rows, columns=pd.Index(result.columns))
+        x_label = _column_label(plan.x_column or "")
+        if plan.kind == "line":
+            figure = px.line(
+                frame,
+                x=plan.x_column,
+                y=plan.y_column,
+                labels={plan.x_column: x_label, plan.y_column: y_label},
+                markers=True,
+            )
+            figure.update_traces(
+                line={"color": COLORS["teal"], "width": 3},
+                marker={"color": COLORS["purple"], "size": 7},
+                hovertemplate=(
+                    f"%{{x}}<br>{y_label}: R$ %{{y:,.2f}}<extra></extra>"
+                    if is_money
+                    else f"%{{x}}<br>{y_label}: %{{y:,.0f}}<extra></extra>"
+                ),
+            )
+        else:
+            ordered = frame.sort_values(plan.y_column, ascending=True)
+            figure = px.bar(
+                ordered,
+                x=plan.y_column,
+                y=plan.x_column,
+                orientation="h",
+                labels={plan.x_column: x_label, plan.y_column: y_label},
+                color_discrete_sequence=[COLORS["teal"]],
+            )
+            figure.update_traces(
+                marker={
+                    "color": COLORS["teal"],
+                    "line": {"color": COLORS["purple"], "width": 1},
+                },
+                hovertemplate=f"{x_label}: %{{y}}<br>{y_label}: %{{x:,.2f}}<extra></extra>"
+                if is_money
+                else f"{x_label}: %{{y}}<br>{y_label}: %{{x:,.0f}}<extra></extra>",
+            )
+            figure.update_layout(height=max(300, min(620, 86 + 42 * len(ordered))))
 
-    frame = pd.DataFrame(result.rows, columns=pd.Index(result.columns))
-    source = frame[[plan.x_column, plan.y_column]]
-    leading = result.rows[0]
-    x_value = leading[result.columns.index(plan.x_column)]
-    alt = (
-        f"{plan.y_column.replace('_', ' ').capitalize()} across "
-        f"{len(result.rows)} returned groups, led by {x_value}."
+    if plan.kind == "bar":
+        x_axis_title = y_label
+        y_axis_title = _column_label(plan.x_column or "")
+    elif plan.kind == "line":
+        x_axis_title = _column_label(plan.x_column or "")
+        y_axis_title = y_label
+    else:
+        x_axis_title = None
+        y_axis_title = None
+
+    figure.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"family": "Inter, Poppins, sans-serif", "color": COLORS["text"]},
+        margin={"l": 8, "r": 18, "t": 28, "b": 12},
+        hoverlabel={
+            "bgcolor": COLORS["card"],
+            "bordercolor": COLORS["border"],
+            "font": {"color": COLORS["text"], "family": "Inter, sans-serif"},
+        },
+        xaxis={
+            "gridcolor": "rgba(152,165,184,0.12)",
+            "zerolinecolor": "rgba(152,165,184,0.18)",
+            "title": {"text": x_axis_title},
+            "tickprefix": "R$ " if is_money and plan.kind == "bar" else None,
+            "tickformat": ",.0f" if plan.kind == "bar" else None,
+        },
+        yaxis={
+            "gridcolor": "rgba(152,165,184,0.10)",
+            "zerolinecolor": "rgba(152,165,184,0.18)",
+            "title": {"text": y_axis_title},
+            "tickprefix": "R$ " if is_money and plan.kind == "line" else None,
+            "tickformat": ",.0f" if plan.kind == "line" else None,
+        },
     )
-    axis_type = "category"
-    spec = {
-        "dataset": {"source": source},
-        "tooltip": {"trigger": "axis"},
-        "xAxis": {"type": axis_type},
-        "yAxis": {"type": "value"},
-        "series": [
-            {
-                "type": plan.kind,
-                "showSymbol": False,
-                "encode": {"x": plan.x_column, "y": plan.y_column},
-            }
-        ],
-    }
-    st.echarts_chart(spec, alt=alt, height=360)
+    return figure
 
 
-def render_history_entry(entry: QueryHistoryEntry) -> None:
+def _render_history_entry(entry: QueryHistoryEntry) -> None:
     st.subheader(entry.question)
     st.caption(
         f"{'Completed' if entry.success else 'Not completed'} · "
-        f"{entry.latency_ms} ms · {entry.retries_used} SQL retries"
+        f"{entry.latency_ms:,} ms · {entry.retries_used} SQL retries"
     )
 
     if entry.result is None:
@@ -387,39 +501,81 @@ def render_history_entry(entry: QueryHistoryEntry) -> None:
         if result is None:
             st.info("The question completed without a result table.")
         else:
-            st.text(
-                build_insight(
-                    result.columns,
-                    result.rows,
-                    entry.result.response.y,
-                )
-            )
-            if not result.rows:
-                st.info(
-                    "No rows matched this question. Try broadening the date range "
-                    "or changing the requested measure."
-                )
-            frame = pd.DataFrame(result.rows, columns=pd.Index(result.columns))
-            st.dataframe(
-                frame,
-                hide_index=True,
-                alt="Rows returned by the analytics question",
-            )
-            if result.truncated:
-                st.caption("The display is limited to the first 500 rows.")
-            render_chart(result, entry)
-            st.download_button(
-                "Download results as CSV",
-                data=frame.to_csv(index=False).encode("utf-8"),
-                file_name=f"olist-query-{entry.log_id}.csv",
-                mime="text/csv",
-                icon=":material/download:",
-                key=f"download-{entry.log_id}",
-            )
+            with st.container(key="answer_card", border=True):
+                with st.container(key="answer_insight"):
+                    st.markdown("**Insight**")
+                    st.text(
+                        build_insight(
+                            result.columns,
+                            result.rows,
+                            entry.result.response.y,
+                        )
+                    )
 
-    if entry.sql:
-        with st.expander("Generated SQL", icon=":material/data_object:"):
-            st.code(entry.sql, language="sql")
+                chart_tab, table_tab, sql_tab = st.tabs(
+                    [
+                        ":material/insights: Chart",
+                        ":material/table_chart: Table",
+                        ":material/code: SQL",
+                    ]
+                )
+                with chart_tab:
+                    if not result.rows:
+                        st.info(
+                            "No rows matched this question. Try broadening the "
+                            "date range or changing the requested measure."
+                        )
+                    else:
+                        figure = _build_plot(result, entry)
+                        if figure is None:
+                            st.info(
+                                "There is not enough numeric and category data "
+                                "in these rows to draw a chart."
+                            )
+                        else:
+                            st.plotly_chart(
+                                figure,
+                                width="stretch",
+                                config={"displayModeBar": False, "responsive": True},
+                                alt=(
+                                    f"{_column_label(entry.result.response.y or 'result')} "
+                                    "for the returned data"
+                                ),
+                                key=f"result-chart-{entry.log_id}",
+                            )
+                with table_tab:
+                    if not result.rows:
+                        st.info(
+                            "No rows matched this question. Try a broader date "
+                            "range or a less restrictive question."
+                        )
+                    else:
+                        frame = pd.DataFrame(result.rows, columns=pd.Index(result.columns))
+                        display_frame = frame.rename(
+                            columns={column: _column_label(column) for column in frame.columns}
+                        )
+                        st.dataframe(
+                            _format_frame(display_frame),
+                            hide_index=True,
+                            width="stretch",
+                            alt="Query results with readable labels and formatted values",
+                        )
+                        if result.truncated:
+                            st.caption("The display is limited to the first 500 rows.")
+                        st.download_button(
+                            "Download results as CSV",
+                            data=frame.to_csv(index=False).encode("utf-8"),
+                            file_name=f"olist-query-{entry.log_id}.csv",
+                            mime="text/csv",
+                            icon=":material/download:",
+                            key=f"download-{entry.log_id}",
+                            width="content",
+                        )
+                with sql_tab:
+                    if entry.sql:
+                        st.code(entry.sql, language="sql")
+                    else:
+                        st.caption("No SQL was generated for this question.")
 
     feedback_key = f"feedback-{entry.log_id}"
     st.feedback(

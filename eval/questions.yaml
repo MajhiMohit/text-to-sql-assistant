@@ -1,0 +1,844 @@
+questions:
+  - id: easy-01
+    difficulty: easy
+    question: "Across all available order records, how many orders are there? Return one total count; row order is not applicable. Return exactly this column: order_count."
+    order_matters: false
+    sql: |
+      SELECT COUNT(*) AS order_count
+      FROM orders
+  - id: easy-02
+    difficulty: easy
+    question: "Across the full dataset, how many orders have status delivered? Return one total count; row order is not applicable. Return exactly this column: delivered_order_count."
+    order_matters: false
+    sql: |
+      SELECT COUNT(*) AS delivered_order_count
+      FROM orders
+      WHERE order_status = 'delivered'
+  - id: easy-03
+    difficulty: easy
+    question: "Across all available order records, count orders by status and sort status codes A to Z. Return exactly these columns in order: order_status, order_count."
+    order_matters: true
+    sql: |
+      SELECT order_status, COUNT(*) AS order_count
+      FROM orders
+      GROUP BY order_status
+      ORDER BY order_status ASC
+  - id: easy-04
+    difficulty: easy
+    question: "Across the full dataset, what is total item-price revenue for delivered orders, excluding freight? Return one amount rounded to two decimals; row order is not applicable. Return exactly this column: delivered_item_revenue."
+    order_matters: false
+    sql: |
+      SELECT ROUND(SUM(price), 2) AS delivered_item_revenue
+      FROM sales
+      WHERE order_status = 'delivered'
+  - id: easy-05
+    difficulty: easy
+    question: "Across the full dataset, what is the total freight charged on delivered order items? Return one amount rounded to two decimals; row order is not applicable. Return exactly this column: delivered_freight."
+    order_matters: false
+    sql: |
+      SELECT ROUND(SUM(freight_value), 2) AS delivered_freight
+      FROM sales
+      WHERE order_status = 'delivered'
+  - id: easy-06
+    difficulty: easy
+    question: "Across all order items regardless of order status, what is the average item price? Return one amount rounded to two decimals; row order is not applicable. Return exactly this column: average_item_price."
+    order_matters: false
+    sql: |
+      SELECT ROUND(AVG(price), 2) AS average_item_price
+      FROM sales
+  - id: easy-07
+    difficulty: easy
+    question: "Across payment records for all orders and dates, return total payment value by payment type, sorted by payment type A to Z and rounded to two decimals. Return exactly these columns in order: payment_type, total_payment_value."
+    order_matters: true
+    sql: |
+      SELECT payment_type, ROUND(SUM(payment_value), 2) AS total_payment_value
+      FROM order_payments
+      GROUP BY payment_type
+      ORDER BY payment_type ASC
+  - id: easy-08
+    difficulty: easy
+    question: "Across all review records and dates, what is the average review score? Return one number rounded to two decimals; row order is not applicable. Return exactly this column: average_review_score."
+    order_matters: false
+    sql: |
+      SELECT ROUND(AVG(review_score), 2) AS average_review_score
+      FROM order_reviews
+  - id: easy-09
+    difficulty: easy
+    question: "Across the full dataset, count delivered orders by customer state. Sort state codes A to Z. Return exactly these columns in order: customer_state, delivered_order_count."
+    order_matters: true
+    sql: |
+      SELECT customer_state, COUNT(DISTINCT order_id) AS delivered_order_count
+      FROM sales
+      WHERE order_status = 'delivered'
+      GROUP BY customer_state
+      ORDER BY customer_state ASC
+  - id: easy-10
+    difficulty: easy
+    question: "Across the product catalog, count products by their English category name, falling back to the original category name when no translation exists; products with no category belong to a NULL group. Sort category names A to Z with NULL first. Return exactly these columns in order: category, product_count."
+    order_matters: true
+    sql: |
+      SELECT COALESCE(t.product_category_name_english, p.product_category_name) AS category,
+             COUNT(*) AS product_count
+      FROM products AS p
+      LEFT JOIN category_translation AS t
+        ON t.product_category_name = p.product_category_name
+      GROUP BY COALESCE(t.product_category_name_english, p.product_category_name)
+      ORDER BY category ASC
+  - id: easy-11
+    difficulty: easy
+    question: "Across the full seller catalog, count sellers by state and sort state codes A to Z. Return exactly these columns in order: seller_state, seller_count."
+    order_matters: true
+    sql: |
+      SELECT seller_state, COUNT(*) AS seller_count
+      FROM sellers
+      GROUP BY seller_state
+      ORDER BY seller_state ASC
+  - id: easy-12
+    difficulty: easy
+    question: "For delivered orders purchased from 2018-01-01 inclusive through 2019-01-01 exclusive, count orders by purchase month. Include months with at least one delivered order and sort months chronologically. Return exactly these columns in order: purchase_month, delivered_order_count."
+    order_matters: true
+    sql: |
+      SELECT substr(order_date, 1, 7) AS purchase_month,
+             COUNT(DISTINCT order_id) AS delivered_order_count
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY substr(order_date, 1, 7)
+      ORDER BY purchase_month ASC
+  - id: easy-13
+    difficulty: easy
+    question: "For delivered order items purchased from 2018-07-01 inclusive through 2018-08-01 exclusive, return item-price revenue excluding freight by category; items with no category belong to a NULL group. Sort category names A to Z with NULL first and round revenue to two decimals. Return exactly these columns in order: category, item_revenue."
+    order_matters: true
+    sql: |
+      SELECT category_english AS category,
+             ROUND(SUM(price), 2) AS item_revenue
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-07-01'
+        AND order_date < '2018-08-01'
+      GROUP BY category_english
+      ORDER BY category ASC
+  - id: easy-14
+    difficulty: easy
+    question: "For delivered order items purchased from 2018-07-01 inclusive through 2018-08-01 exclusive, return the five categories with the greatest item-price revenue excluding freight; items with no category form a NULL category. Sort revenue descending, break ties by category name A to Z with NULL first, and return exactly five rows. Return exactly these columns in order: category, item_revenue."
+    order_matters: true
+    sql: |
+      SELECT category_english AS category,
+             ROUND(SUM(price), 2) AS item_revenue
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-07-01'
+        AND order_date < '2018-08-01'
+      GROUP BY category_english
+      ORDER BY item_revenue DESC, category ASC
+      LIMIT 5
+  - id: easy-15
+    difficulty: easy
+    question: "For orders purchased in calendar year 2017, return the number of orders by status. Include every status present and sort status codes A to Z. Return exactly these columns in order: order_status, order_count."
+    order_matters: true
+    sql: |
+      SELECT order_status, COUNT(*) AS order_count
+      FROM orders
+      WHERE order_purchase_timestamp >= '2017-01-01'
+        AND order_purchase_timestamp < '2018-01-01'
+      GROUP BY order_status
+      ORDER BY order_status ASC
+
+  - id: medium-01
+    difficulty: medium
+    question: "For delivered orders purchased from 2017-01-01 inclusive through 2019-01-01 exclusive and with a recorded customer delivery timestamp, what is the average number of days from purchase to customer delivery? Return one number rounded to two decimals; row order is not applicable. Return exactly this column: average_delivery_days."
+    order_matters: false
+    sql: |
+      SELECT ROUND(AVG(julianday(order_delivered_customer_date) -
+                       julianday(order_purchase_timestamp)), 2) AS average_delivery_days
+      FROM orders
+      WHERE order_status = 'delivered'
+        AND order_delivered_customer_date IS NOT NULL
+        AND order_purchase_timestamp >= '2017-01-01'
+        AND order_purchase_timestamp < '2019-01-01'
+  - id: medium-02
+    difficulty: medium
+    question: "For delivered orders purchased during 2018, return the ten orders with the greatest total item-price revenue excluding freight. Sort revenue descending, break ties by order ID A to Z, and return exactly ten rows. Return exactly these columns in order: order_id, item_revenue."
+    order_matters: true
+    sql: |
+      SELECT order_id, ROUND(SUM(price), 2) AS item_revenue
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY order_id
+      ORDER BY item_revenue DESC, order_id ASC
+      LIMIT 10
+  - id: medium-03
+    difficulty: medium
+    question: "For delivered order items purchased during 2018, calculate item-price revenue excluding freight by month. Include months with at least one delivered item and sort chronologically; round revenue to two decimals. Return exactly these columns in order: purchase_month, item_revenue."
+    order_matters: true
+    sql: |
+      SELECT substr(order_date, 1, 7) AS purchase_month,
+             ROUND(SUM(price), 2) AS item_revenue
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY substr(order_date, 1, 7)
+      ORDER BY purchase_month ASC
+  - id: medium-04
+    difficulty: medium
+    question: "Across all delivered order items and dates, return the ten sellers with the greatest item-price revenue excluding freight. Sort revenue descending, break ties by seller ID A to Z, and return exactly ten sellers. Return exactly these columns in order: seller_id, item_revenue."
+    order_matters: true
+    sql: |
+      SELECT i.seller_id, ROUND(SUM(i.price), 2) AS item_revenue
+      FROM order_items AS i
+      JOIN orders AS o ON o.order_id = i.order_id
+      WHERE o.order_status = 'delivered'
+      GROUP BY i.seller_id
+      ORDER BY item_revenue DESC, i.seller_id ASC
+      LIMIT 10
+  - id: medium-05
+    difficulty: medium
+    question: "For delivered orders purchased during 2018, calculate each customer state's average order item-price revenue, where each order's revenue is the sum of its item prices excluding freight. Return the five states with the highest average; sort average descending, break ties by state code A to Z, and round averages to two decimals. Return exactly these columns in order: customer_state, average_order_revenue."
+    order_matters: true
+    sql: |
+      WITH order_revenue AS (
+        SELECT order_id, customer_state, SUM(price) AS item_revenue
+        FROM sales
+        WHERE order_status = 'delivered'
+          AND order_date >= '2018-01-01'
+          AND order_date < '2019-01-01'
+        GROUP BY order_id, customer_state
+      )
+      SELECT customer_state,
+             ROUND(AVG(item_revenue), 2) AS average_order_revenue
+      FROM order_revenue
+      GROUP BY customer_state
+      ORDER BY average_order_revenue DESC, customer_state ASC
+      LIMIT 5
+  - id: medium-06
+    difficulty: medium
+    question: "For delivered orders purchased during 2018, return the average value of each payment record by payment type. Sort payment types A to Z and round averages to two decimals. Return exactly these columns in order: payment_type, average_payment_value."
+    order_matters: true
+    sql: |
+      SELECT p.payment_type,
+             ROUND(AVG(p.payment_value), 2) AS average_payment_value
+      FROM order_payments AS p
+      JOIN orders AS o ON o.order_id = p.order_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2018-01-01'
+        AND o.order_purchase_timestamp < '2019-01-01'
+      GROUP BY p.payment_type
+      ORDER BY p.payment_type ASC
+  - id: medium-07
+    difficulty: medium
+    question: "For reviews created from 2018-01-01 inclusive through 2019-01-01 exclusive, return the number of reviews for each score value. Sort score ascending. Return exactly these columns in order: review_score, review_count."
+    order_matters: true
+    sql: |
+      SELECT review_score, COUNT(*) AS review_count
+      FROM order_reviews
+      WHERE review_creation_date >= '2018-01-01'
+        AND review_creation_date < '2019-01-01'
+      GROUP BY review_score
+      ORDER BY review_score ASC
+  - id: medium-08
+    difficulty: medium
+    question: "For reviews attached to orders purchased during 2018, calculate the percentage of reviews that gave score 5 for each purchase month. Sort months chronologically and round percentages to two decimals. Return exactly these columns in order: purchase_month, five_star_review_percent."
+    order_matters: true
+    sql: |
+      SELECT substr(o.order_purchase_timestamp, 1, 7) AS purchase_month,
+             ROUND(100.0 * SUM(CASE WHEN r.review_score = 5 THEN 1 ELSE 0 END) /
+                   COUNT(*), 2) AS five_star_review_percent
+      FROM order_reviews AS r
+      JOIN orders AS o ON o.order_id = r.order_id
+      WHERE o.order_purchase_timestamp >= '2018-01-01'
+        AND o.order_purchase_timestamp < '2019-01-01'
+      GROUP BY substr(o.order_purchase_timestamp, 1, 7)
+      ORDER BY purchase_month ASC
+  - id: medium-09
+    difficulty: medium
+    question: "For delivered order items purchased from 2018-01-01 inclusive through 2018-04-01 exclusive, return item count and average item price by category; items with no category belong to a NULL group. Sort category names A to Z with NULL first and round average price to two decimals. Return exactly these columns in order: category, item_count, average_item_price."
+    order_matters: true
+    sql: |
+      SELECT category_english AS category, COUNT(*) AS item_count,
+             ROUND(AVG(price), 2) AS average_item_price
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2018-04-01'
+      GROUP BY category_english
+      ORDER BY category ASC
+  - id: medium-10
+    difficulty: medium
+    question: "For delivered order items purchased during 2018, return the five seller states with the greatest total freight charges. Sort freight descending, break ties by state code A to Z, and round totals to two decimals. Return exactly these columns in order: seller_state, total_freight."
+    order_matters: true
+    sql: |
+      SELECT seller_state, ROUND(SUM(freight_value), 2) AS total_freight
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY seller_state
+      ORDER BY total_freight DESC, seller_state ASC
+      LIMIT 5
+  - id: medium-11
+    difficulty: medium
+    question: "For delivered orders purchased during 2018, return each customer state's percentage of all delivered orders in that same period. Sort state codes A to Z and round percentages to two decimals. Return exactly these columns in order: customer_state, order_percent."
+    order_matters: true
+    sql: |
+      SELECT customer_state,
+             ROUND(100.0 * COUNT(DISTINCT order_id) /
+                   (SELECT COUNT(DISTINCT order_id)
+                    FROM sales
+                    WHERE order_status = 'delivered'
+                      AND order_date >= '2018-01-01'
+                      AND order_date < '2019-01-01'), 2) AS order_percent
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY customer_state
+      ORDER BY customer_state ASC
+  - id: medium-12
+    difficulty: medium
+    question: "For payment records on delivered orders purchased during 2018, calculate the average installment count by payment type. Sort by average installments descending, break ties by payment type A to Z, and round averages to two decimals. Return exactly these columns in order: payment_type, average_installments."
+    order_matters: true
+    sql: |
+      SELECT p.payment_type,
+             ROUND(AVG(p.payment_installments), 2) AS average_installments
+      FROM order_payments AS p
+      JOIN orders AS o ON o.order_id = p.order_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2018-01-01'
+        AND o.order_purchase_timestamp < '2019-01-01'
+      GROUP BY p.payment_type
+      ORDER BY average_installments DESC, p.payment_type ASC
+  - id: medium-13
+    difficulty: medium
+    question: "For delivered order items purchased during 2017, count distinct products sold by category; products with no category belong to a NULL group. Sort product count descending, break ties by category name A to Z with NULL first, and return the ten largest categories. Return exactly these columns in order: category, distinct_products_sold."
+    order_matters: true
+    sql: |
+      SELECT COALESCE(t.product_category_name_english,
+                      p.product_category_name) AS category,
+             COUNT(DISTINCT i.product_id) AS distinct_products_sold
+      FROM order_items AS i
+      JOIN orders AS o ON o.order_id = i.order_id
+      JOIN products AS p ON p.product_id = i.product_id
+      LEFT JOIN category_translation AS t
+        ON t.product_category_name = p.product_category_name
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2017-01-01'
+        AND o.order_purchase_timestamp < '2018-01-01'
+      GROUP BY COALESCE(t.product_category_name_english,
+                        p.product_category_name)
+      ORDER BY distinct_products_sold DESC, category ASC
+      LIMIT 10
+  - id: medium-14
+    difficulty: medium
+    question: "For delivered order items purchased during 2018, count items for each customer-state and seller-state pair. Sort item count descending, then customer state A to Z, then seller state A to Z; return ten pairs. Return exactly these columns in order: customer_state, seller_state, item_count."
+    order_matters: true
+    sql: |
+      SELECT customer_state, seller_state, COUNT(*) AS item_count
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY customer_state, seller_state
+      ORDER BY item_count DESC, customer_state ASC, seller_state ASC
+      LIMIT 10
+  - id: medium-15
+    difficulty: medium
+    question: "For delivered orders purchased during 2018 with both customer-delivery and estimated-delivery timestamps, calculate average delivery variance in whole calendar days by customer state: compare date(delivery) with date(estimate), so delivery on the same date has zero variance; positive means later and negative means earlier. Sort state codes A to Z and round averages to two decimals. Return exactly these columns in order: customer_state, average_days_vs_estimate."
+    order_matters: true
+    sql: |
+      WITH order_states AS (
+        SELECT o.order_id, c.customer_state
+        FROM orders AS o
+        JOIN customers AS c ON c.customer_id = o.customer_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+      )
+      SELECT s.customer_state,
+             ROUND(AVG(julianday(date(o.order_delivered_customer_date)) -
+                       julianday(date(o.order_estimated_delivery_date))), 2)
+               AS average_days_vs_estimate
+      FROM orders AS o
+      JOIN order_states AS s ON s.order_id = o.order_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_delivered_customer_date IS NOT NULL
+        AND o.order_estimated_delivery_date IS NOT NULL
+      GROUP BY s.customer_state
+      ORDER BY s.customer_state ASC
+  - id: medium-16
+    difficulty: medium
+    question: "For delivered orders purchased during 2018 with both delivery timestamps, calculate the percentage delivered after the estimate by customer state, comparing calendar dates only; delivery on the estimated calendar date is on time. Sort state codes A to Z and round percentages to two decimals. Return exactly these columns in order: customer_state, late_delivery_percent."
+    order_matters: true
+    sql: |
+      WITH order_states AS (
+        SELECT o.order_id, c.customer_state
+        FROM orders AS o
+        JOIN customers AS c ON c.customer_id = o.customer_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+      )
+      SELECT s.customer_state,
+             ROUND(100.0 * AVG(CASE
+               WHEN date(o.order_delivered_customer_date) >
+                    date(o.order_estimated_delivery_date) THEN 1.0
+               ELSE 0.0 END), 2) AS late_delivery_percent
+      FROM orders AS o
+      JOIN order_states AS s ON s.order_id = o.order_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_delivered_customer_date IS NOT NULL
+        AND o.order_estimated_delivery_date IS NOT NULL
+      GROUP BY s.customer_state
+      ORDER BY s.customer_state ASC
+  - id: medium-17
+    difficulty: medium
+    question: "For delivered orders purchased during 2018, return the ten orders with the highest total freight charges. Sort freight descending, break ties by order ID A to Z, and round totals to two decimals. Return exactly these columns in order: order_id, total_freight."
+    order_matters: true
+    sql: |
+      SELECT order_id, ROUND(SUM(freight_value), 2) AS total_freight
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY order_id
+      ORDER BY total_freight DESC, order_id ASC
+      LIMIT 10
+  - id: medium-18
+    difficulty: medium
+    question: "For delivered orders purchased during 2018, calculate the average number of items per order for each purchase month. Include months with delivered orders and sort chronologically; round averages to two decimals. Return exactly these columns in order: purchase_month, average_items_per_order."
+    order_matters: true
+    sql: |
+      WITH item_counts AS (
+        SELECT order_id, substr(order_date, 1, 7) AS purchase_month,
+               COUNT(*) AS item_count
+        FROM sales
+        WHERE order_status = 'delivered'
+          AND order_date >= '2018-01-01'
+          AND order_date < '2019-01-01'
+        GROUP BY order_id, substr(order_date, 1, 7)
+      )
+      SELECT purchase_month, ROUND(AVG(item_count), 2) AS average_items_per_order
+      FROM item_counts
+      GROUP BY purchase_month
+      ORDER BY purchase_month ASC
+  - id: medium-19
+    difficulty: medium
+    question: "For payment records on delivered orders purchased during 2018, return total payment value and average installment count by payment type. Sort payment types A to Z and round both measures to two decimals. Return exactly these columns in order: payment_type, total_payment_value, average_installments."
+    order_matters: true
+    sql: |
+      SELECT p.payment_type,
+             ROUND(SUM(p.payment_value), 2) AS total_payment_value,
+             ROUND(AVG(p.payment_installments), 2) AS average_installments
+      FROM order_payments AS p
+      JOIN orders AS o ON o.order_id = p.order_id
+      WHERE o.order_status = 'delivered'
+        AND o.order_purchase_timestamp >= '2018-01-01'
+        AND o.order_purchase_timestamp < '2019-01-01'
+      GROUP BY p.payment_type
+      ORDER BY p.payment_type ASC
+  - id: medium-20
+    difficulty: medium
+    question: "For delivered orders purchased during 2018, how many distinct customers placed at least two such orders? Identify a customer by customer_unique_id. Return one count; row order is not applicable. Return exactly this column: repeat_customer_count."
+    order_matters: false
+    sql: |
+      WITH customer_orders AS (
+        SELECT c.customer_unique_id, COUNT(DISTINCT o.order_id) AS order_count
+        FROM orders AS o
+        JOIN customers AS c ON c.customer_id = o.customer_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+        GROUP BY c.customer_unique_id
+      )
+      SELECT COUNT(*) AS repeat_customer_count
+      FROM customer_orders
+      WHERE order_count >= 2
+
+  - id: hard-01
+    difficulty: hard
+    question: "For delivered items purchased during 2018 Q1 (2018-01-01 inclusive through 2018-04-01 exclusive), find the highest-revenue category for each month using item price excluding freight; items with no category form a NULL category. Break monthly revenue ties by category A to Z with NULL first and return one category per month, months chronologically. Return exactly these columns in order: purchase_month, category, item_revenue."
+    order_matters: true
+    sql: |
+      WITH monthly_category AS (
+        SELECT substr(order_date, 1, 7) AS purchase_month,
+               category_english AS category,
+               SUM(price) AS item_revenue
+        FROM sales
+        WHERE order_status = 'delivered'
+          AND order_date >= '2018-01-01'
+          AND order_date < '2018-04-01'
+        GROUP BY substr(order_date, 1, 7), category_english
+      ), ranked AS (
+        SELECT purchase_month, category, item_revenue,
+               ROW_NUMBER() OVER (
+                 PARTITION BY purchase_month
+                 ORDER BY item_revenue DESC, category ASC
+               ) AS position
+        FROM monthly_category
+      )
+      SELECT purchase_month, category, ROUND(item_revenue, 2) AS item_revenue
+      FROM ranked
+      WHERE position = 1
+      ORDER BY purchase_month ASC
+  - id: hard-02
+    difficulty: hard
+    question: "For delivered items purchased during 2017, find the highest item-price revenue category for every customer state; items with no category form a NULL category. Exclude freight, break ties by category A to Z with NULL first, return exactly one category per state, and sort state codes A to Z. Return exactly these columns in order: customer_state, category, item_revenue."
+    order_matters: true
+    sql: |
+      WITH state_category AS (
+        SELECT customer_state, category_english AS category, SUM(price) AS revenue
+        FROM sales
+        WHERE order_status = 'delivered'
+          AND order_date >= '2017-01-01'
+          AND order_date < '2018-01-01'
+        GROUP BY customer_state, category_english
+      ), ranked AS (
+        SELECT customer_state, category, revenue,
+               ROW_NUMBER() OVER (
+                 PARTITION BY customer_state
+                 ORDER BY revenue DESC, category ASC
+               ) AS position
+        FROM state_category
+      )
+      SELECT customer_state, category, ROUND(revenue, 2) AS item_revenue
+      FROM ranked
+      WHERE position = 1
+      ORDER BY customer_state ASC
+  - id: hard-03
+    difficulty: hard
+    question: "For delivered items purchased during 2018, calculate monthly item-price revenue excluding freight for each seller, but show only the ten sellers with the greatest full-year revenue. For each shown seller and active month, include that month's revenue and the change from the seller's previous active month; order by seller ID A to Z, then month chronologically, and round monetary values to two decimals. Return exactly these columns in order: seller_id, purchase_month, item_revenue, change_from_previous_active_month."
+    order_matters: true
+    sql: |
+      WITH seller_year AS (
+        SELECT seller_id, SUM(price) AS yearly_revenue
+        FROM order_items AS i
+        JOIN orders AS o ON o.order_id = i.order_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+        GROUP BY seller_id
+      ), top_sellers AS (
+        SELECT seller_id
+        FROM seller_year
+        ORDER BY yearly_revenue DESC, seller_id ASC
+        LIMIT 10
+      ), monthly AS (
+        SELECT i.seller_id,
+               substr(o.order_purchase_timestamp, 1, 7) AS purchase_month,
+               SUM(i.price) AS item_revenue
+        FROM order_items AS i
+        JOIN orders AS o ON o.order_id = i.order_id
+        JOIN top_sellers AS t ON t.seller_id = i.seller_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+        GROUP BY i.seller_id, substr(o.order_purchase_timestamp, 1, 7)
+      ), compared AS (
+        SELECT seller_id, purchase_month, item_revenue,
+               item_revenue - LAG(item_revenue) OVER (
+                 PARTITION BY seller_id ORDER BY purchase_month
+               ) AS change_from_previous_active_month
+        FROM monthly
+      )
+      SELECT seller_id, purchase_month,
+             ROUND(item_revenue, 2) AS item_revenue,
+             ROUND(change_from_previous_active_month, 2)
+               AS change_from_previous_active_month
+      FROM compared
+      ORDER BY seller_id ASC, purchase_month ASC
+  - id: hard-04
+    difficulty: hard
+    question: "For customer cohorts whose first-ever order was purchased from 2017-01-01 inclusive through 2019-01-01 exclusive, return the first-order month, the number of distinct customers in that cohort, and how many of those customers placed at least one delivered order during that same first-order month. Identify customers by customer_unique_id; sort cohorts chronologically. Return exactly these columns in order: cohort_month, customer_count, customers_with_delivered_order_in_first_month."
+    order_matters: true
+    sql: |
+      WITH customer_orders AS (
+        SELECT c.customer_unique_id, o.order_id, o.order_status,
+               o.order_purchase_timestamp,
+               MIN(o.order_purchase_timestamp) OVER (
+                 PARTITION BY c.customer_unique_id
+               ) AS first_purchase
+        FROM orders AS o
+        JOIN customers AS c ON c.customer_id = o.customer_id
+      ), cohorts AS (
+        SELECT DISTINCT customer_unique_id,
+               substr(first_purchase, 1, 7) AS cohort_month
+        FROM customer_orders
+        WHERE first_purchase >= '2017-01-01'
+          AND first_purchase < '2019-01-01'
+      ), delivered_first_month AS (
+        SELECT DISTINCT co.customer_unique_id
+        FROM customer_orders AS co
+        WHERE co.order_status = 'delivered'
+          AND substr(co.order_purchase_timestamp, 1, 7) =
+              substr(co.first_purchase, 1, 7)
+      )
+      SELECT c.cohort_month, COUNT(*) AS customer_count,
+             SUM(CASE WHEN d.customer_unique_id IS NOT NULL THEN 1 ELSE 0 END)
+               AS customers_with_delivered_order_in_first_month
+      FROM cohorts AS c
+      LEFT JOIN delivered_first_month AS d
+        ON d.customer_unique_id = c.customer_unique_id
+      GROUP BY c.cohort_month
+      ORDER BY c.cohort_month ASC
+  - id: hard-05
+    difficulty: hard
+    question: "For payment records belonging to delivered orders purchased during 2018, calculate each payment type's percentage of total payment value. Sort payment types A to Z and round percentages to two decimals. Return exactly these columns in order: payment_type, payment_value_percent."
+    order_matters: true
+    sql: |
+      WITH payment_totals AS (
+        SELECT p.payment_type, SUM(p.payment_value) AS payment_value
+        FROM order_payments AS p
+        JOIN orders AS o ON o.order_id = p.order_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+        GROUP BY p.payment_type
+      )
+      SELECT payment_type,
+             ROUND(100.0 * payment_value / SUM(payment_value) OVER (), 2)
+               AS payment_value_percent
+      FROM payment_totals
+      ORDER BY payment_type ASC
+  - id: hard-06
+    difficulty: hard
+    question: "For reviews attached to delivered orders purchased during 2017 or 2018 with both delivery timestamps, classify each review as early, on_time, or late by comparing calendar dates only; delivery on the estimated calendar date is on_time. Return review count and average score by class, sorted by class A to Z, with the average rounded to two decimals. Return exactly these columns in order: delivery_class, review_count, average_review_score."
+    order_matters: true
+    sql: |
+      WITH classified AS (
+        SELECT r.review_id, r.review_score,
+               CASE
+                 WHEN date(o.order_delivered_customer_date) <
+                      date(o.order_estimated_delivery_date) THEN 'early'
+                 WHEN date(o.order_delivered_customer_date) >
+                      date(o.order_estimated_delivery_date) THEN 'late'
+                 ELSE 'on_time'
+               END AS delivery_class
+        FROM order_reviews AS r
+        JOIN orders AS o ON o.order_id = r.order_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_delivered_customer_date IS NOT NULL
+          AND o.order_estimated_delivery_date IS NOT NULL
+          AND o.order_purchase_timestamp >= '2017-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+      )
+      SELECT delivery_class, COUNT(*) AS review_count,
+             ROUND(AVG(review_score), 2) AS average_review_score
+      FROM classified
+      GROUP BY delivery_class
+      ORDER BY delivery_class ASC
+  - id: hard-07
+    difficulty: hard
+    question: "For delivered order items purchased during 2018, calculate each category's freight share as total freight divided by total item price plus total freight; items with no category form a NULL category. Return the eight highest shares, sort percentage descending, break ties by category A to Z with NULL first, and round percentages to two decimals. Return exactly these columns in order: category, freight_share_percent."
+    order_matters: true
+    sql: |
+      SELECT category_english AS category,
+             ROUND(100.0 * SUM(freight_value) /
+                   (SUM(price) + SUM(freight_value)), 2) AS freight_share_percent
+      FROM sales
+      WHERE order_status = 'delivered'
+        AND order_date >= '2018-01-01'
+        AND order_date < '2019-01-01'
+      GROUP BY category_english
+      ORDER BY freight_share_percent DESC, category ASC
+      LIMIT 8
+  - id: hard-08
+    difficulty: hard
+    question: "For sellers with at least 20 distinct delivered orders purchased during 2017, return delivered order count, average review score, and percentage of their delivered orders received after estimate. Associate an order with a seller if that seller supplied at least one item in it; count each seller-order pair once. Include only orders with both delivery timestamps in the delay denominator, comparing calendar dates only; delivery on the estimated calendar date is on time. Sort by delivered order count descending, break ties by seller ID A to Z, and round averages and percentages to two decimals. Return exactly these columns in order: seller_id, delivered_order_count, average_review_score, late_order_percent."
+    order_matters: true
+    sql: |
+      WITH seller_orders AS (
+        SELECT DISTINCT i.seller_id, o.order_id, o.order_delivered_customer_date,
+               o.order_estimated_delivery_date
+        FROM order_items AS i
+        JOIN orders AS o ON o.order_id = i.order_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2017-01-01'
+          AND o.order_purchase_timestamp < '2018-01-01'
+      ), seller_counts AS (
+        SELECT seller_id, COUNT(*) AS delivered_order_count
+        FROM seller_orders
+        GROUP BY seller_id
+        HAVING COUNT(*) >= 20
+      ), review_scores AS (
+        SELECT so.seller_id, AVG(r.review_score) AS average_review_score
+        FROM seller_orders AS so
+        JOIN order_reviews AS r ON r.order_id = so.order_id
+        GROUP BY so.seller_id
+      ), delays AS (
+        SELECT seller_id,
+               AVG(CASE WHEN date(order_delivered_customer_date) >
+                                  date(order_estimated_delivery_date)
+                        THEN 1.0 ELSE 0.0 END) AS late_rate
+        FROM seller_orders
+        WHERE order_delivered_customer_date IS NOT NULL
+          AND order_estimated_delivery_date IS NOT NULL
+        GROUP BY seller_id
+      )
+      SELECT c.seller_id, c.delivered_order_count,
+             ROUND(r.average_review_score, 2) AS average_review_score,
+             ROUND(100.0 * d.late_rate, 2) AS late_order_percent
+      FROM seller_counts AS c
+      LEFT JOIN review_scores AS r ON r.seller_id = c.seller_id
+      LEFT JOIN delays AS d ON d.seller_id = c.seller_id
+      ORDER BY c.delivered_order_count DESC, c.seller_id ASC
+  - id: hard-09
+    difficulty: hard
+    question: "For delivered orders purchased during 2018, calculate each month's repeat-customer rate: distinct customer_unique_id values with more than one delivered order in that same month divided by distinct customer_unique_id values with at least one delivered order in that month. Sort months chronologically and round percentages to two decimals. Return exactly these columns in order: purchase_month, active_customers, repeat_customers, repeat_customer_percent."
+    order_matters: true
+    sql: |
+      WITH customer_month_orders AS (
+        SELECT substr(o.order_purchase_timestamp, 1, 7) AS purchase_month,
+               c.customer_unique_id, COUNT(DISTINCT o.order_id) AS order_count
+        FROM orders AS o
+        JOIN customers AS c ON c.customer_id = o.customer_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+        GROUP BY substr(o.order_purchase_timestamp, 1, 7), c.customer_unique_id
+      )
+      SELECT purchase_month, COUNT(*) AS active_customers,
+             SUM(CASE WHEN order_count > 1 THEN 1 ELSE 0 END)
+               AS repeat_customers,
+             ROUND(100.0 * SUM(CASE WHEN order_count > 1 THEN 1 ELSE 0 END) /
+                   COUNT(*), 2) AS repeat_customer_percent
+      FROM customer_month_orders
+      GROUP BY purchase_month
+      ORDER BY purchase_month ASC
+  - id: hard-10
+    difficulty: hard
+    question: "For all orders purchased during 2018 regardless of status, calculate monthly order count and canceled-order percentage. Sort months chronologically and round percentages to two decimals. Return exactly these columns in order: purchase_month, order_count, canceled_order_percent."
+    order_matters: true
+    sql: |
+      SELECT substr(order_purchase_timestamp, 1, 7) AS purchase_month,
+             COUNT(*) AS order_count,
+             ROUND(100.0 * SUM(CASE WHEN order_status = 'canceled' THEN 1 ELSE 0 END) /
+                   COUNT(*), 2) AS canceled_order_percent
+      FROM orders
+      WHERE order_purchase_timestamp >= '2018-01-01'
+        AND order_purchase_timestamp < '2019-01-01'
+      GROUP BY substr(order_purchase_timestamp, 1, 7)
+      ORDER BY purchase_month ASC
+  - id: hard-11
+    difficulty: hard
+    question: "For delivered orders purchased during 2018, return the ten customer states with the greatest number of distinct customers who bought items from at least three distinct non-NULL categories. Identify customers by customer_unique_id; measure categories within each state. Break ties by state code A to Z and return exactly ten states. Return exactly these columns in order: customer_state, multi_category_customer_count."
+    order_matters: true
+    sql: |
+      WITH customer_categories AS (
+        SELECT s.customer_state, c.customer_unique_id,
+               COUNT(DISTINCT category_english) AS category_count
+        FROM sales AS s
+        JOIN orders AS o ON o.order_id = s.order_id
+        JOIN customers AS c ON c.customer_id = o.customer_id
+        WHERE s.order_status = 'delivered'
+          AND s.order_date >= '2018-01-01'
+          AND s.order_date < '2019-01-01'
+        GROUP BY s.customer_state, c.customer_unique_id
+      )
+      SELECT customer_state,
+             SUM(CASE WHEN category_count >= 3 THEN 1 ELSE 0 END)
+               AS multi_category_customer_count
+      FROM customer_categories
+      GROUP BY customer_state
+      ORDER BY multi_category_customer_count DESC, customer_state ASC
+      LIMIT 10
+  - id: hard-12
+    difficulty: hard
+    question: "For delivered orders purchased during 2018, find each category's share of total item-price revenue excluding freight and its cumulative revenue share when categories (including a NULL category for items without a category) are ordered by revenue descending, ties by category A to Z with NULL first. Return all categories in that exact order and round both percentages to two decimals. Return exactly these columns in order: category, revenue_share_percent, cumulative_revenue_share_percent."
+    order_matters: true
+    sql: |
+      WITH category_revenue AS (
+        SELECT category_english AS category, SUM(price) AS revenue
+        FROM sales
+        WHERE order_status = 'delivered'
+          AND order_date >= '2018-01-01'
+          AND order_date < '2019-01-01'
+        GROUP BY category_english
+      ), shares AS (
+        SELECT category, revenue,
+               100.0 * revenue / SUM(revenue) OVER () AS revenue_share,
+               100.0 * SUM(revenue) OVER (
+                 ORDER BY revenue DESC, category ASC
+                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+               ) / SUM(revenue) OVER () AS cumulative_revenue_share
+        FROM category_revenue
+      )
+      SELECT category, ROUND(revenue_share, 2) AS revenue_share_percent,
+             ROUND(cumulative_revenue_share, 2) AS cumulative_revenue_share_percent
+      FROM shares
+      ORDER BY revenue DESC, category ASC
+  - id: hard-13
+    difficulty: hard
+    question: "For delivered order items purchased during 2018 Q1, divide items into four price quartiles using NTILE(4), ordered by item price ascending and then order ID and item ID ascending to break ties. Return item count and average freight per quartile, ordered from quartile 1 to 4, with average freight rounded to two decimals. Return exactly these columns in order: price_quartile, item_count, average_freight."
+    order_matters: true
+    sql: |
+      WITH quartiled AS (
+        SELECT i.order_id, i.order_item_id, i.price, i.freight_value,
+               NTILE(4) OVER (
+                 ORDER BY i.price ASC, i.order_id ASC, i.order_item_id ASC
+               ) AS price_quartile
+        FROM order_items AS i
+        JOIN orders AS o ON o.order_id = i.order_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2018-04-01'
+      )
+      SELECT price_quartile, COUNT(*) AS item_count,
+             ROUND(AVG(freight_value), 2) AS average_freight
+      FROM quartiled
+      GROUP BY price_quartile
+      ORDER BY price_quartile ASC
+  - id: hard-14
+    difficulty: hard
+    question: "For delivered order items purchased during 2018, return monthly item-price revenue excluding freight and the cumulative revenue from the first month with delivered sales through each month. Include only months with delivered items, sort chronologically, and round amounts to two decimals. Return exactly these columns in order: purchase_month, item_revenue, cumulative_item_revenue."
+    order_matters: true
+    sql: |
+      WITH monthly AS (
+        SELECT substr(order_date, 1, 7) AS purchase_month, SUM(price) AS revenue
+        FROM sales
+        WHERE order_status = 'delivered'
+          AND order_date >= '2018-01-01'
+          AND order_date < '2019-01-01'
+        GROUP BY substr(order_date, 1, 7)
+      )
+      SELECT purchase_month, ROUND(revenue, 2) AS item_revenue,
+             ROUND(SUM(revenue) OVER (
+               ORDER BY purchase_month
+               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+             ), 2) AS cumulative_item_revenue
+      FROM monthly
+      ORDER BY purchase_month ASC
+  - id: hard-15
+    difficulty: hard
+    question: "For delivered order items purchased during 2018, rank sellers within each category (including a NULL category for items without a category) by item-price revenue excluding freight. Return the top two sellers per category, break revenue ties by seller ID A to Z, sort final rows by category A to Z with NULL first then rank ascending, and round revenue to two decimals. Return exactly these columns in order: category, seller_id, seller_rank, item_revenue."
+    order_matters: true
+    sql: |
+      WITH seller_category AS (
+        SELECT COALESCE(t.product_category_name_english,
+                        p.product_category_name) AS category,
+               i.seller_id, SUM(i.price) AS revenue
+        FROM order_items AS i
+        JOIN orders AS o ON o.order_id = i.order_id
+        JOIN products AS p ON p.product_id = i.product_id
+        LEFT JOIN category_translation AS t
+          ON t.product_category_name = p.product_category_name
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-01-01'
+          AND o.order_purchase_timestamp < '2019-01-01'
+        GROUP BY COALESCE(t.product_category_name_english,
+                          p.product_category_name), i.seller_id
+      ), ranked AS (
+        SELECT category, seller_id, revenue,
+               ROW_NUMBER() OVER (
+                 PARTITION BY category
+                 ORDER BY revenue DESC, seller_id ASC
+               ) AS seller_rank
+        FROM seller_category
+      )
+      SELECT category, seller_id, seller_rank,
+             ROUND(revenue, 2) AS item_revenue
+      FROM ranked
+      WHERE seller_rank <= 2
+      ORDER BY category ASC, seller_rank ASC

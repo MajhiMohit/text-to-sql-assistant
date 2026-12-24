@@ -22,6 +22,7 @@ from src.ui import (
     SessionQuestionLimitError,
     build_insight,
     choose_chart,
+    log_exception_details,
     reserve_question_slot,
     run_and_log_question,
     save_feedback,
@@ -617,7 +618,8 @@ with st.container(key="hero"):
 
 try:
     delivered_orders_count, delivered_revenue_total, as_of_date = get_dashboard_stats()
-except (sqlite3.Error, OSError, TimeoutError, ValueError):
+except (sqlite3.Error, OSError, TimeoutError, ValueError) as error:
+    log_exception_details(error)
     st.error(
         "The Olist database could not be opened or restored. Make sure "
         "`data/olist.db.gz` is included and available.",
@@ -722,7 +724,8 @@ if submitted:
                 f"The app-wide limit of {DAILY_APP_QUESTION_LIMIT} questions "
                 "has been reached for today (UTC). Try again after midnight UTC."
             )
-        except (sqlite3.Error, OSError):
+        except (sqlite3.Error, OSError) as error:
+            log_exception_details(error)
             st.error(
                 "The shared question limit could not be checked. No request was "
                 "sent to Gemini. Check that data/log.db is writable.",
@@ -733,7 +736,8 @@ if submitted:
             try:
                 with st.spinner("Generating a safe query and exploring your data..."):
                     entry = run_and_log_question(question)
-            except (sqlite3.Error, OSError):
+            except (sqlite3.Error, OSError) as error:
+                log_exception_details(error)
                 st.error(
                     "The local query history could not be saved. "
                     "Check that the data folder is writable.",

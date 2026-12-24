@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import logging
+import os
 import re
 import sqlite3
 import time
+import traceback
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from numbers import Number
 from pathlib import Path
 from typing import Protocol
+
+from streamlit.errors import StreamlitSecretNotFoundError
 
 from .config import ConfigError, Settings, load_config
 from .db import QueryResult, execute_query
@@ -23,6 +29,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LOG_DATABASE = PROJECT_ROOT / "data" / "log.db"
 SESSION_QUESTION_LIMIT = 10
 DAILY_APP_QUESTION_LIMIT = 30
+
+_LOGGER = logging.getLogger(__name__)
+_GEMINI_KEY_PATTERN = re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b")
+_SECRET_ASSIGNMENT_PATTERN = re.compile(
+    r"(?i)(\b(?:api[_-]?key|x-goog-api-key|token|secret|key)\b\s*[=:]\s*)([^\s&,;]+)"
+)
 
 _CATCHABLE_ERRORS = (
     ConfigError,
@@ -97,11 +109,33 @@ def _redact(value: str, api_key: str) -> str:
     return value.replace(api_key, "[REDACTED]") if api_key else value
 
 
+def _redact_sensitive_text(value: str, api_key: str) -> str:
+    if api_key:
+        value = value.replace(api_key, "[REDACTED]")
+    value = _GEMINI_KEY_PATTERN.sub("[REDACTED_API_KEY]", value)
+    return _SECRET_ASSIGNMENT_PATTERN.sub(r"\1[REDACTED]", value)
+
+
+def log_exception_details(error: Exception, *, api_key: str | None = None) -> None:
+    """Write a sanitized full traceback to the terminal log."""
+    secret = api_key if api_key is not None else os.environ.get("LLM_API_KEY", "")
+    details = "".join(traceback.format_exception(error))
+    _LOGGER.error(
+        "Question processing failed:\n%s",
+        _redact_sensitive_text(details, secret),
+    )
+
+
 def friendly_error_message(error: Exception) -> str:
     if isinstance(error, ConfigError):
         return (
             "Gemini is not configured yet. Add your Google AI Studio API key "
             "to the local .env file or Streamlit app secrets, and keep it private."
+        )
+    if isinstance(error, StreamlitSecretNotFoundError):
+        return (
+            "Gemini settings could not be loaded from Streamlit secrets. "
+            "Configure Streamlit secrets or a local .env file."
         )
     if isinstance(error, GeminiRequestError):
         cause = error.__cause__
@@ -166,7 +200,7 @@ def reserve_daily_question(
     log_path.parent.mkdir(parents=True, exist_ok=True)
     day = (usage_date or datetime.now(timezone.utc).date()).isoformat()
 
-    with sqlite3.connect(log_path, timeout=5.0) as connection:
+    with closing(sqlite3.connect(log_path, timeout=5.0)) as connection, connection:
         _initialize_log_database(connection)
         connection.execute(
             """
@@ -243,12 +277,20 @@ def run_and_log_question(
         )
     except _CATCHABLE_ERRORS as caught:
         error = caught
+        api_key = (
+            settings.llm_api_key
+            if settings
+            else os.environ.get("LLM_API_KEY", "")
+        )
+        log_exception_details(caught, api_key=api_key)
 
-    api_key = settings.llm_api_key if settings else ""
+    api_key = (
+        settings.llm_api_key if settings else os.environ.get("LLM_API_KEY", "")
+    )
     sql = _redact(capture.latest_sql if capture else "", api_key)
     safe_question = _redact(question, api_key)
     error_detail = (
-        _redact(f"{type(error).__name__}: {error}", api_key) if error else None
+        _redact_sensitive_text(f"{type(error).__name__}: {error}", api_key) if error else None
     )
     friendly_error = friendly_error_message(error) if error else None
     latency_ms = max(0, int((time.perf_counter() - started_at) * 1000))
@@ -264,7 +306,7 @@ def run_and_log_question(
 
     log_path = Path(log_path)
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(log_path, timeout=5.0) as connection:
+    with closing(sqlite3.connect(log_path, timeout=5.0)) as connection, connection:
         _initialize_log_database(connection)
         cursor = connection.execute(
             """
@@ -307,7 +349,7 @@ def save_feedback(
     """Persist thumbs feedback as 1 (up), -1 (down), or NULL (cleared)."""
     if feedback not in (None, -1, 1):
         raise ValueError("feedback must be -1, 1, or None.")
-    with sqlite3.connect(log_path, timeout=5.0) as connection:
+    with closing(sqlite3.connect(log_path, timeout=5.0)) as connection, connection:
         cursor = connection.execute(
             "UPDATE query_log SET feedback = ? WHERE id = ?",
             (feedback, log_id),

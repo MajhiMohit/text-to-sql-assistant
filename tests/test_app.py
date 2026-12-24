@@ -1,4 +1,5 @@
 import json
+import logging
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -165,6 +166,35 @@ def test_failed_fake_query_logs_error_and_two_retry_limit(tmp_path: Path) -> Non
     assert "QueryPipelineError" in row[1]
     assert row[2] == entry.latency_ms
     assert row[3:] == (2, None)
+
+
+def test_query_failure_logs_sanitized_traceback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake_key = "synthetic-test-api-key"
+    monkeypatch.setenv("LLM_API_KEY", fake_key)
+
+    def fail_config() -> None:
+        raise OSError(f"Could not load config with api_key={fake_key}")
+
+    monkeypatch.setattr("src.ui.load_config", fail_config)
+    with caplog.at_level(logging.ERROR, logger="src.ui"):
+        entry = run_and_log_question(
+            f"Safe test question {fake_key}",
+            log_path=tmp_path / "log.db",
+        )
+
+    assert not entry.success
+    assert entry.error is not None
+    assert fake_key not in entry.question
+    assert "[REDACTED]" in entry.question
+    assert "OSError" in caplog.text
+    assert "Traceback" in caplog.text
+    assert "[REDACTED]" in caplog.text
+    assert fake_key not in caplog.text
+    assert fake_key not in entry.error
 
 
 def test_app_wide_daily_quota_is_shared_and_resets_by_utc_date(

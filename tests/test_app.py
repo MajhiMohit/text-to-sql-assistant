@@ -427,6 +427,8 @@ def test_streamlit_page_shows_database_derived_stat_cards() -> None:
 
     assert not app_test.exception
     html_content = "\n".join(element.value for element in app_test.html)
+    assert "Text-to-SQL" in html_content
+    assert "Historical dataset" in html_content
     assert "Delivered orders" in html_content
     assert "96,478" in html_content
     assert "Delivered revenue" in html_content
@@ -449,4 +451,29 @@ def test_streamlit_can_open_csv_mode_with_privacy_notice() -> None:
     assert any("never sent to Gemini" in item.value for item in app_test.warning)
     assert len(app_test.get("file_uploader")) == 1
     html_content = "\n".join(element.value for element in app_test.html)
+    assert "Text-to-SQL" in html_content
+    assert (
+        "Ask questions in plain English about the demo data or your own CSV, "
+        "and see the SQL behind every answer."
+    ) in html_content
+    assert "Historical dataset" not in html_content
+    assert not any("Olist analytics" in item.value for item in app_test.markdown)
     assert "Delivered orders" not in html_content
+
+
+def test_data_source_selector_appears_after_the_shared_hero() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    app_test = AppTest.from_file(str(project_root / "app.py")).run(timeout=20)
+
+    children = list(app_test.main.children.values())
+    selector_index = next(
+        index for index, element in enumerate(children) if element.type == "radio"
+    )
+    hero_index = next(
+        index
+        for index, element in enumerate(children)
+        if element.type == "flex_container"
+        and any(child.type == "html" for child in element.children.values())
+    )
+
+    assert hero_index < selector_index

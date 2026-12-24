@@ -584,7 +584,7 @@ def _render_history_entry(entry: QueryHistoryEntry) -> None:
 
 
 st.set_page_config(
-    page_title="Olist analytics assistant",
+    page_title="Text-to-SQL Analytics Assistant",
     page_icon=":material/query_stats:",
     layout="wide",
 )
@@ -593,6 +593,26 @@ st.html(UI_CSS)
 st.session_state.setdefault("query_history", [])
 st.session_state.setdefault("selected_query_id", None)
 st.session_state.setdefault("session_questions_used", 0)
+
+historical_badge = (
+    '<span class="hero-pill hero-pill-accent">● Historical dataset</span>'
+    if st.session_state.get("data_source", "Olist demo") == "Olist demo"
+    else ""
+)
+with st.container(key="hero"):
+    st.html(
+        f"""
+        <section>
+          <div class="hero-title">Text-to-SQL <span class="hero-gradient">Analytics Assistant</span></div>
+          <p class="hero-subtitle">Ask questions in plain English about the demo data or your own CSV, and see the SQL behind every answer.</p>
+          <div class="hero-pills">
+            {historical_badge}
+            <span class="hero-pill">✓ Read-only SQL</span>
+            <span class="hero-pill">✓ Validated queries</span>
+          </div>
+        </section>
+        """
+    )
 
 data_source = st.radio(
     "Data source",
@@ -605,24 +625,6 @@ if data_source == "Upload a CSV":
 
     render_upload_mode()
     st.stop()
-
-with st.container(key="hero"):
-    st.html(
-        """
-        <section>
-          <div class="hero-title">Olist <span class="hero-gradient">Analytics Assistant</span></div>
-          <p class="hero-subtitle">
-            Explore Brazil's e-commerce marketplace with natural-language questions.
-            Ask, inspect the SQL, and turn trusted results into useful insights.
-          </p>
-          <div class="hero-pills">
-            <span class="hero-pill hero-pill-accent">● Historical dataset</span>
-            <span class="hero-pill">✓ Read-only SQL</span>
-            <span class="hero-pill">✓ Validated queries</span>
-          </div>
-        </section>
-        """
-    )
 
 try:
     delivered_orders_count, delivered_revenue_total, as_of_date = get_dashboard_stats()

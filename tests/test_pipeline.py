@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from streamlit.errors import StreamlitSecretNotFoundError
 
 from src.config import ConfigError, Settings, load_config
 from src.db import QueryResult
@@ -237,6 +238,27 @@ def test_config_prefers_streamlit_secrets_without_exposing_key(
     assert settings.llm_provider == "gemini"
     assert settings.llm_model == "cloud-model"
     assert "cloud-secret" not in repr(settings)
+
+
+def test_config_falls_back_to_env_when_secrets_mapping_is_lazy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class MissingSecrets:
+        def get(self, name: str) -> None:
+            raise StreamlitSecretNotFoundError(
+                "No secrets found. Valid paths for a secrets.toml file."
+            )
+
+    monkeypatch.setattr("src.config._load_streamlit_secrets", lambda: MissingSecrets())
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("LLM_API_KEY", "test-only-key")
+
+    settings = load_config(tmp_path / "missing.env")
+
+    assert settings.llm_provider == "gemini"
+    assert settings.llm_model == "test-model"
+    assert "test-only-key" not in repr(settings)
 
 
 def test_config_rejects_non_string_streamlit_secret(

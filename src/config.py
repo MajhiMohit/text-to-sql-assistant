@@ -28,13 +28,19 @@ class Settings:
     llm_api_key: str = field(repr=False)
 
 
+def _is_missing_secrets_file(error: StreamlitSecretNotFoundError) -> bool:
+    return getattr(error, "error_id", None) == "no-secrets-found" or str(
+        error
+    ).startswith("No secrets found.")
+
+
 def _load_streamlit_secrets() -> Mapping[str, object] | None:
     if not streamlit_runtime_exists():
         return None
     try:
         return st.secrets
     except StreamlitSecretNotFoundError as error:
-        if error.error_id == "no-secrets-found":
+        if _is_missing_secrets_file(error):
             return None
         raise ConfigError(
             "Streamlit secrets could not be loaded. Check the secrets TOML settings."
@@ -47,7 +53,16 @@ def load_config(env_file: Path = DEFAULT_ENV_FILE) -> Settings:
     streamlit_secrets = _load_streamlit_secrets()
 
     def setting(name: str) -> str:
-        secret_value = streamlit_secrets.get(name) if streamlit_secrets else None
+        nonlocal streamlit_secrets
+        try:
+            secret_value = streamlit_secrets.get(name) if streamlit_secrets else None
+        except StreamlitSecretNotFoundError as error:
+            if not _is_missing_secrets_file(error):
+                raise ConfigError(
+                    "Streamlit secrets could not be loaded. Check the secrets TOML settings."
+                ) from error
+            streamlit_secrets = None
+            secret_value = None
         if secret_value is not None:
             if not isinstance(secret_value, str):
                 raise ConfigError(f"{name} in Streamlit secrets must be a string.")

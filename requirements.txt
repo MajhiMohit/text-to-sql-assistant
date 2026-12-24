@@ -1,0 +1,8 @@
+pandas>=2.2.3,<3.0
+pytest>=8.3,<9.0
+sqlglot>=26,<31
+google-genai>=2.0,<3.0
+pydantic>=2.7,<3.0
+python-dotenv>=1.0,<2.0
+streamlit>=1.69,<2.0
+PyYAML>=6.0,<7.0

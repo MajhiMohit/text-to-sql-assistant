@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.venv/
+.vscode/
+data/raw/
+*.db
+*.db-*
+*.log
+*.log.*
+logs/
+.streamlit/secrets.toml
+*.gz
+!data/olist.db.gz
+data/eval-progress.json
+__pycache__/
+.pytest_cache/

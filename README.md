@@ -11,6 +11,7 @@ Ask questions in plain English about the historical Olist e-commerce dataset. Th
 - Explore orders, products, sellers, payments, and reviews.
 - View generated SQL, result tables, charts, short insights, and downloadable CSVs.
 - Browse question history and submit feedback.
+- Upload and analyze one CSV in an isolated temporary database.
 - Restore the SQLite database from the included compressed backup when needed.
 - See the historical delivered-order as-of date: **2018-08-29**.
 
@@ -54,6 +55,10 @@ Keep the API key private. Use `.env` locally or Streamlit Secrets in the cloud; 
 - SQL repair attempts are validated before execution.
 - The app allows 10 submitted questions per browser session and 30 per app instance per UTC day. Failed attempts count. The local counter can reset when the cloud app restarts.
 - Questions and generated SQL are sent to Gemini. Do not submit sensitive information.
+
+## CSV upload privacy
+
+CSV uploads are limited to 10 MB, 100,000 rows, and 50 columns. Each active upload uses a separate temporary SQLite database; uploaded rows are not sent to Gemini or saved in query logs. The question and normalized column names/types are sent to Gemini, and upload questions use the same session and daily limits as Olist questions. Temporary databases are cleaned up after 60 minutes of inactivity or 4 hours total while the app is active; stale files are cleared when CSV mode starts. The design assumes one app instance; session isolation is not account authentication. The shared public demo is not appropriate for confidential or regulated data.
 
 ## Evaluation
 

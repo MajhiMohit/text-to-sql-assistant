@@ -433,3 +433,20 @@ def test_streamlit_page_shows_database_derived_stat_cards() -> None:
     assert "R$ 13,221,498.11" in html_content
     assert "Latest delivered date" in html_content
     assert "2018-08-29" in html_content
+
+
+def test_streamlit_can_open_csv_mode_with_privacy_notice() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    app_test = AppTest.from_file(str(project_root / "app.py")).run(timeout=20)
+
+    mode_switches = [
+        radio for radio in app_test.radio if radio.label == "Data source"
+    ]
+    assert len(mode_switches) == 1
+    mode_switches[0].set_value("Upload a CSV").run(timeout=20)
+
+    assert not app_test.exception
+    assert any("never sent to Gemini" in item.value for item in app_test.warning)
+    assert len(app_test.get("file_uploader")) == 1
+    html_content = "\n".join(element.value for element in app_test.html)
+    assert "Delivered orders" not in html_content

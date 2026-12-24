@@ -594,6 +594,18 @@ st.session_state.setdefault("query_history", [])
 st.session_state.setdefault("selected_query_id", None)
 st.session_state.setdefault("session_questions_used", 0)
 
+data_source = st.radio(
+    "Data source",
+    ("Olist demo", "Upload a CSV"),
+    horizontal=True,
+    key="data_source",
+)
+if data_source == "Upload a CSV":
+    from src.upload_ui import render_upload_mode
+
+    render_upload_mode()
+    st.stop()
+
 with st.container(key="hero"):
     st.html(
         """
